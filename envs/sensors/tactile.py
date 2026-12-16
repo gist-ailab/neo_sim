@@ -431,8 +431,8 @@ class VisualTactileSensor:
         verts nonzero), vertex order aligned with self.gelpad.data.nodal_pos_w.
 
         UIPC's contact gradient is that of its incremental potential, which carries a factor dt^2, so the
-        force is -grad / dt^2. A vertex can be listed once for every contact primitive it belongs to, so
-        repeated ids are summed (plain assignment would keep only one of them)."""
+        force is -grad / dt^2. NeoSim's UIPC already merges the gradient to one entry per vertex; summing
+        here gives the same result and stays correct if a build lists a vertex more than once."""
         idx, grad = self.uipc_sim.get_contact_gradient()
         offs = self.uipc_sim._system_vertex_offsets["uipc::backend::cuda::GlobalVertexManager"]
         start = int(offs[self.gelpad.global_system_id])
@@ -453,17 +453,12 @@ class VisualTactileSensor:
         marker-flow axes (xy ~ shear, z ~ gel normal). For a force (free vector, no translation):
         f_sensor = f_world @ R.
 
-        The camera's quat_w_ros can stay at its authored value while the gripper moves. Where TacEx offers
-        the live pose from the rigid sensor case (get_camera_pose_world), in which it also expresses the gel
-        surface, that pose is used; otherwise quat_w_ros, with a warning.
+        This must be the frame in which TacEx expresses the gel surface. NeoSim's TacEx uses the camera's
+        quat_w_ros; builds that offer get_camera_pose_world (UniVTAC's isaac51 branch) use that pose.
         """
         mm = self.sensor.marker_motion_simulator.marker_motion_sim
         if hasattr(mm, "get_camera_pose_world"):
             return math_utils.matrix_from_quat(mm.get_camera_pose_world()[1].reshape(-1, 4))[0]
-        if not getattr(self, "_warned_camera_pose", False):
-            self._warned_camera_pose = True
-            print("[WARN] this TacEx has no get_camera_pose_world; force axes use the camera's quat_w_ros, "
-                  "which may lag behind the moving gripper")
         cam = self.sensor.camera
         cam._update_poses(cam._ALL_INDICES)
         R = math_utils.matrix_from_quat(cam._data.quat_w_ros)  # (num_envs, 3, 3)

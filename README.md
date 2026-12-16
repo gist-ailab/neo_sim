@@ -14,13 +14,16 @@ NeoSim is **built on top of [UniVTAC](https://arxiv.org/abs/2602.10093)** (which
 
 ## Changes in this copy
 
-This is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/neoteai/N0-Foundation) at commit `dc47576`, with three fixes to the tactile contact force in `envs/sensors/tactile.py`:
+This is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/neoteai/N0-Foundation) at commit `dc47576`, with changes to the tactile contact force in `envs/sensors/tactile.py`.
 
-1. **Repeated vertices are summed.** UIPC can list a vertex once per contact primitive; the original assignment keeps only one entry. If your TacEx already merges the ids, the result is unchanged.
-2. **Forces are in newtons**, `-grad / dt²`. The original returned `-grad`, smaller by 14,400 at 120 Hz. Data and policies made with the original scale need converting.
-3. **The sensor frame follows the gripper.** The live pose from TacEx's `get_camera_pose_world` is used when it exists; otherwise the original `quat_w_ros` is kept, with a warning.
+**Forces are in newtons**, `-grad / dt²`. The original returned `-grad`, smaller by 14,400 at 120 Hz, because UIPC's contact energy carries a factor `dt²`. Data and policies made with the original scale need converting.
 
-As upstream, this repository does not include `third_party/TacEx` or the binary assets, which are needed to run the simulation. The fixes were checked on the changed functions with stand-in inputs, not in a full NeoSim run.
+Two further changes matter only with other TacEx builds. From reading the source, neither changes the result with NeoSim's own TacEx:
+
+- Repeated vertex ids are summed. NeoSim's UIPC already returns one merged entry per vertex.
+- The sensor frame comes from `get_camera_pose_world` when TacEx has it (UniVTAC's `isaac51` branch). NeoSim's TacEx does not, so the original `quat_w_ros` is used.
+
+`third_party/TacEx` and the binary assets are needed to run the simulation and are not included here. NeoSim's TacEx is in the open upstream pull request [neoteai/N0-Foundation#3](https://github.com/neoteai/N0-Foundation/pull/3), and the assets are at [NeoteAIEmbodied/NeoSim-Assets](https://huggingface.co/datasets/NeoteAIEmbodied/NeoSim-Assets). The changes were checked on the changed functions with stand-in inputs, not in a full NeoSim run.
 
 ## Attribution
 
