@@ -12,6 +12,16 @@
 
 NeoSim is **built on top of [UniVTAC](https://arxiv.org/abs/2602.10093)** (which itself builds on **NVIDIA Isaac Lab** and **TacEx**, a UIPC-based tactile simulation); expert demonstration collection and policy-server evaluation share one framework.
 
+## Changes in this copy
+
+This is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/neoteai/N0-Foundation) at commit `dc47576`, with three fixes to the tactile contact force in `envs/sensors/tactile.py`:
+
+1. **Repeated vertices are summed.** UIPC can list a vertex once per contact primitive; the original assignment keeps only one entry. If your TacEx already merges the ids, the result is unchanged.
+2. **Forces are in newtons**, `-grad / dt²`. The original returned `-grad`, smaller by 14,400 at 120 Hz. Data and policies made with the original scale need converting.
+3. **The sensor frame follows the gripper.** The live pose from TacEx's `get_camera_pose_world` is used when it exists; otherwise the original `quat_w_ros` is kept, with a warning.
+
+As upstream, this repository does not include `third_party/TacEx` or the binary assets, which are needed to run the simulation. The fixes were checked on the changed functions with stand-in inputs, not in a full NeoSim run.
+
 ## Attribution
 
 This repository is a **derivative work of [UniVTAC](https://github.com/byml-c/UniVTAC)** by Chen et al. (arXiv:2602.10093; original datasets: [HuggingFace](https://huggingface.co/datasets/byml/UniVTAC) / [ModelScope](https://modelscope.cn/datasets/byml2024/UniVTAC)), used and modified under the MIT License. Major modifications in NeoSim include: a new visuo-tactile representation (`gel_particle`) and force-field tooling; twelve additional tasks (four single-arm — `insert_USB`, `grasp_chip`, `pour_ball`, `phone_socket_replug` — and eight dual-arm) together with their procedurally generated assets (`scripts/asset_tools/`); revised and audited evaluation success criteria; additional task/eval configurations; and policy-server evaluation clients for multiple baselines. See [NOTICE](./NOTICE) for details, and please cite the UniVTAC paper (below) when using the underlying benchmark.

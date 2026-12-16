@@ -27,6 +27,12 @@ others:
     multiple baselines, plus additional task/eval configurations
     (task_config/)
 
+Modifications in this copy (gist-ailab, 2026), to envs/sensors/tactile.py and
+the matching lines of docs/TactileRepresentations.md:
+  - contact forces of repeated vertex ids are summed instead of overwritten
+  - contact forces are in newtons (-grad / dt^2)
+  - the force's sensor frame comes from TacEx's live sensor pose when available
+
 Vendored third-party software:
 
   third_party/TacEx

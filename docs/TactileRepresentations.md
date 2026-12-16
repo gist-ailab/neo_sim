@@ -49,7 +49,7 @@ Simulated GelSight Mini output via Taxim optics on the UIPC-deformed gel mesh:
 
 Lossless per-vertex contact forces stored at collection time; dense grids reconstructed **offline** — the RAW → develop workflow: run the expensive simulation once, re-derive grid representations at any time.
 
-> **⚠️ Dependency.** All force representations rely on `UipcSim.get_contact_gradient()` (called from `envs/sensors/tactile.py`), defined in the vendored TacEx copy at `third_party/TacEx/source/tacex_uipc/tacex_uipc/sim/uipc_sim.py`. It reads the Geometry produced by `ContactSystemFeature.contact_gradient` — `inst.find("i")` (vertex indices) and `inst.find("grad")` (gradients) — with **per-vertex contact force ≈ −grad** (world frame, GlobalVertexManager indexing). On a fresh environment, verify: `python -c "from tacex_uipc.sim import UipcSim; print(hasattr(UipcSim, 'get_contact_gradient'))"`. A missing method raises `AttributeError`; guessing at attribute names instead would produce **silently wrong forces**.
+> **⚠️ Dependency.** All force representations rely on `UipcSim.get_contact_gradient()` (called from `envs/sensors/tactile.py`), defined in the vendored TacEx copy at `third_party/TacEx/source/tacex_uipc/tacex_uipc/sim/uipc_sim.py`. It reads the Geometry produced by `ContactSystemFeature.contact_gradient` — `inst.find("i")` (vertex indices) and `inst.find("grad")` (gradients) — with **per-vertex contact force = −grad / dt²** in newtons, summed over repeated vertex ids (world frame, GlobalVertexManager indexing). On a fresh environment, verify: `python -c "from tacex_uipc.sim import UipcSim; print(hasattr(UipcSim, 'get_contact_gradient'))"`. A missing method raises `AttributeError`; guessing at attribute names instead would produce **silently wrong forces**.
 
 ### Representations
 
@@ -96,12 +96,12 @@ ff = f["tactile/left_tactile/force_field"][:]   # (T, 48, 64, 3) float32; (fx,fy
 vf = f["tactile/left_tactile/vertex_force"][:]  # (T, N_v, 3) raw per-vertex forces
 ```
 
-Layout is H×W×3 (48 rows × 64 cols); units follow the UIPC contact gradient (calibration to newtons is material/scale-dependent).
+Layout is H×W×3 (48 rows × 64 cols); units are newtons (−grad / dt²). Data collected with the original NeoSim holds −grad; multiply it by 1/dt² (14,400 at 120 Hz) to compare.
 
 ### Fidelity: mesh density vs. grid size (do not conflate)
 
 - **`dense_gelpad`** = mesh density = true resolution — **the only knob that adds information**. Coarse 169 (~40 peak contact vertices, 1×) vs dense 615 (~74, ≈1.8× fidelity, ~2.6× cost). The dense mesh needs a one-time asset build: `python scripts/asset_tools/make_dense_gelpad.py` (its surface extraction is corrected to the gel's local frame; without that fix `force_field` degenerates to zeros once the gripper pose changes).
-- **`force_field_grid`** = output shape — adds no information. A `64×48 = 3072` grid far exceeds the mesh's effective resolution (~9–14 even when dense), so most of it is upsampling/zeros — redundant for learning. **Feed networks a mesh-scale grid (e.g. `[16,12]`)** and standardize the three channels per channel (raw values are ~1e-4); upsample offline if a larger shape is needed.
+- **`force_field_grid`** = output shape — adds no information. A `64×48 = 3072` grid far exceeds the mesh's effective resolution (~9–14 even when dense), so most of it is upsampling/zeros — redundant for learning. **Feed networks a mesh-scale grid (e.g. `[16,12]`)** and standardize the three channels per channel (the original NeoSim's unscaled values were ~1e-4); upsample offline if a larger shape is needed.
 - Storing `force_field_img` images during production collection is discouraged (~16× larger than the values, zero extra information); render visualizations offline from the stored values instead.
 
 ---

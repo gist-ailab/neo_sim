@@ -427,8 +427,12 @@ class VisualTactileSensor:
         )
 
     def _get_contact_force(self):
-        """[PATCH-A] per-vertex physical contact force (N_v,3) world frame, sparse (contact verts nonzero),
-        vertex order aligned with self.gelpad.data.nodal_pos_w."""
+        """[PATCH-A] per-vertex physical contact force (N_v,3) in newtons, world frame, sparse (contact
+        verts nonzero), vertex order aligned with self.gelpad.data.nodal_pos_w.
+
+        UIPC's contact gradient is that of its incremental potential, which carries a factor dt^2, so the
+        force is -grad / dt^2. A vertex can be listed once for every contact primitive it belongs to, so
+        repeated ids are summed (plain assignment would keep only one of them)."""
         idx, grad = self.uipc_sim.get_contact_gradient()
         offs = self.uipc_sim._system_vertex_offsets["uipc::backend::cuda::GlobalVertexManager"]
         start = int(offs[self.gelpad.global_system_id])
@@ -438,7 +442,8 @@ class VisualTactileSensor:
             m = (idx >= start) & (idx < start + num_v)
             if m.any():
                 loc = torch.as_tensor(idx[m] - start, device=self.device, dtype=torch.long)
-                dense[loc] = torch.as_tensor(-grad[m], dtype=torch.float32, device=self.device)
+                force = torch.as_tensor(-grad[m], dtype=torch.float32, device=self.device)
+                dense.index_add_(0, loc, force / float(self.uipc_sim.cfg.dt) ** 2)
         return dense
 
     def _world_to_sensor_rot(self):
@@ -447,7 +452,18 @@ class VisualTactileSensor:
         Same frame the marker flow is computed in, so the resulting force axes line up with the
         marker-flow axes (xy ~ shear, z ~ gel normal). For a force (free vector, no translation):
         f_sensor = f_world @ R.
+
+        The camera's quat_w_ros can stay at its authored value while the gripper moves. Where TacEx offers
+        the live pose from the rigid sensor case (get_camera_pose_world), in which it also expresses the gel
+        surface, that pose is used; otherwise quat_w_ros, with a warning.
         """
+        mm = self.sensor.marker_motion_simulator.marker_motion_sim
+        if hasattr(mm, "get_camera_pose_world"):
+            return math_utils.matrix_from_quat(mm.get_camera_pose_world()[1].reshape(-1, 4))[0]
+        if not getattr(self, "_warned_camera_pose", False):
+            self._warned_camera_pose = True
+            print("[WARN] this TacEx has no get_camera_pose_world; force axes use the camera's quat_w_ros, "
+                  "which may lag behind the moving gripper")
         cam = self.sensor.camera
         cam._update_poses(cam._ALL_INDICES)
         R = math_utils.matrix_from_quat(cam._data.quat_w_ros)  # (num_envs, 3, 3)
