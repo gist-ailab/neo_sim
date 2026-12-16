@@ -237,6 +237,10 @@ class BaseTask(UipcRLEnv):
         self._setup_save()
         self.rng = np.random.default_rng()
         super().__init__(cfg=cfg, render_mode=render_mode, **kwargs) # Full Render
+        # Isaac Sim 4.5's DLSS Ray Reconstruction turns camera images into streaks on Blackwell GPUs (RTX 50 /
+        # RTX PRO); the other denoisers work, so switch only this one off there.
+        if torch.cuda.get_device_capability()[0] >= 12:
+            carb.settings.get_settings().set("/rtx-transient/dldenoiser/enabled", False)
 
         self.logger = logging.getLogger(name=self.__class__.__name__)
         self.logger.setLevel(getattr(logging, self.cfg.logger_level.upper(), logging.ERROR))

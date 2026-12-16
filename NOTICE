@@ -27,11 +27,14 @@ others:
     multiple baselines, plus additional task/eval configurations
     (task_config/)
 
-Modifications in this copy (gist-ailab, 2026), to envs/sensors/tactile.py and
-the matching lines of docs/TactileRepresentations.md:
+Modifications in this copy (gist-ailab, 2026):
   - contact forces are in newtons (-grad / dt^2)
   - repeated vertex ids are summed, and TacEx's live sensor pose is used when
     available (neither changes the result with NeoSim's own TacEx)
+  - DLSS Ray Reconstruction is switched off on Blackwell GPUs
+  - setup.sh fetches TacEx, the assets and the missing calibration files
+  - scripts/vcpkg-ports/tinygltf is vcpkg's port (MIT License, Copyright (c)
+    Microsoft Corporation) with a corrected archive hash
 
 Vendored third-party software:
 

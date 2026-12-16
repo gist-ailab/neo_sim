@@ -12,12 +12,12 @@
 
 ### Step 1: Clone the Repository
 
-NeoSim lives in the `neosim/` directory of the N0-Foundation repository, so every path below is relative to that directory.
-
 ```bash
-git clone https://github.com/SparkleXFantasy/N0-Foundation-Preview
-cd N0-Foundation-Preview/neosim
+git clone https://github.com/gist-ailab/neo_sim.git
+cd neo_sim
 ```
+
+`bash setup.sh` does all the steps below and fetches TacEx and the assets. The rest of this guide is upstream's manual procedure.
 
 ### Step 2: Create a Conda Environment
 

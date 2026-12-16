@@ -14,22 +14,37 @@ NeoSim is **built on top of [UniVTAC](https://arxiv.org/abs/2602.10093)** (which
 
 ## Changes in this copy
 
-This is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/neoteai/N0-Foundation) at commit `dc47576`, with changes to the tactile contact force in `envs/sensors/tactile.py`.
+This is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/neoteai/N0-Foundation) at commit `dc47576`, changed so that it installs and runs, with contact forces in newtons.
 
-**Forces are in newtons**, `-grad / dt²`. The original returned `-grad`, smaller by 14,400 at 120 Hz, because UIPC's contact energy carries a factor `dt²`. Data and policies made with the original scale need converting.
+- **Forces are in newtons**, `-grad / dt²`. The original returned `-grad`, smaller by 14,400 at 120 Hz, because UIPC's contact energy carries a factor `dt²`. Data and policies made with the original scale need converting.
+- **`setup.sh` installs everything**, including what the upstream repository lacks: NeoSim's TacEx from the open pull request [neoteai/N0-Foundation#3](https://github.com/neoteai/N0-Foundation/pull/3), the assets from [NeoteAIEmbodied/NeoSim-Assets](https://huggingface.co/datasets/NeoteAIEmbodied/NeoSim-Assets), and the sensor calibration `.npy` files missing from those assets, from [UniVTAC](https://github.com/univtac/UniVTAC). All are pinned and none is stored here.
+- **Camera images are fixed on Blackwell GPUs** (RTX 50, RTX PRO). Isaac Sim 4.5's DLSS Ray Reconstruction turns them into streaks there, so `envs/_base_task.py` switches it off on those GPUs only.
+- Repeated vertex ids are summed, and the sensor frame comes from `get_camera_pose_world` when TacEx has it. Neither changes the result with NeoSim's own TacEx.
 
-Two further changes matter only with other TacEx builds. From reading the source, neither changes the result with NeoSim's own TacEx:
+Checked on 2026-12-16 with an RTX PRO 6000 Blackwell, Ubuntu 22.04 and CUDA 12.8: seed 0 succeeded on `insert_hole`, `insert_USB`, `grasp_chip`, `dual_cup_place_stack` and `lift_can` (`demo_force`), one episode each. The other tasks and the policy evaluation clients were not run.
 
-- Repeated vertex ids are summed. NeoSim's UIPC already returns one merged entry per vertex.
-- The sensor frame comes from `get_camera_pose_world` when TacEx has it (UniVTAC's `isaac51` branch). NeoSim's TacEx does not, so the original `quat_w_ros` is used.
+**Default friction lets held objects slip.** Tasks set UIPC's `eps_velocity` to 0.1 m/s, below which friction is weakened. A 1.52 N can gripped with 60-100 N per pad slid out at about 4 cm/s. With `eps_velocity` 0.01 it stayed held, and the summed pad force approached its weight as the solver tolerance `newton.velocity_tol` was tightened (default 0.05 m/s):
 
-`third_party/TacEx` and the binary assets are needed to run the simulation and are not included here. NeoSim's TacEx is in the open upstream pull request [neoteai/N0-Foundation#3](https://github.com/neoteai/N0-Foundation/pull/3), and the assets are at [NeoteAIEmbodied/NeoSim-Assets](https://huggingface.co/datasets/NeoteAIEmbodied/NeoSim-Assets). The changes were checked on the changed functions with stand-in inputs, not in a full NeoSim run.
+| `velocity_tol` (m/s) | Vertical force / weight |
+|---|---|
+| 0.001 | 86.3% |
+| 0.0001 | 99.4% |
+| 0.00002 | 99.97% |
+
+The defaults are unchanged here, to stay comparable with published results. Small forces read at the defaults are therefore noisy.
 
 ## Attribution
 
 This repository is a **derivative work of [UniVTAC](https://github.com/byml-c/UniVTAC)** by Chen et al. (arXiv:2602.10093; original datasets: [HuggingFace](https://huggingface.co/datasets/byml/UniVTAC) / [ModelScope](https://modelscope.cn/datasets/byml2024/UniVTAC)), used and modified under the MIT License. Major modifications in NeoSim include: a new visuo-tactile representation (`gel_particle`) and force-field tooling; twelve additional tasks (four single-arm — `insert_USB`, `grasp_chip`, `pour_ball`, `phone_socket_replug` — and eight dual-arm) together with their procedurally generated assets (`scripts/asset_tools/`); revised and audited evaluation success criteria; additional task/eval configurations; and policy-server evaluation clients for multiple baselines. See [NOTICE](./NOTICE) for details, and please cite the UniVTAC paper (below) when using the underlying benchmark.
 
 ## Installation
+
+```bash
+git clone https://github.com/gist-ailab/neo_sim.git && cd neo_sim
+bash setup.sh                                  # options are listed at the top of the file
+conda activate UniVTAC
+bash collect_data.sh insert_hole demo 0 0 0 1  # one episode, to check the install
+```
 
 See the [Installation Guide](./docs/Installation.md) for detailed setup instructions, including installing the environment, installing TacEx from the modified local source and setting up cuRobo for motion planning.
 
@@ -53,7 +68,6 @@ neosim/third_party/TacEx/source/tacex_assets/tacex_assets/data/
 
 Only the meshes, textures, USD stages, calibration packs and policy checkpoints are external. The Python, URDF and JSON files living in the same directories are code and ship with the repository.
 
-<!-- TODO(release): HuggingFace assets link -->
 
 ## Task Gallery
 
