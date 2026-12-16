@@ -85,11 +85,16 @@ if ! python -c "import uipc, tacex_uipc, sys; sys.exit(not tacex_uipc.__file__.s
 fi
 
 say "[7/7] remaining packages and check"
-pip install -q numpy==1.26.4 warp-lang==1.12.1 transformers==5.5.4 trimesh==4.11.5 opencv-python==4.11.0.86 scipy==1.15.3 transforms3d==0.4.2
+pip install -q numpy==1.26.4 warp-lang==1.12.1 transformers==5.5.4 trimesh==4.11.5 opencv-python==4.11.0.86 scipy==1.15.3 transforms3d==0.4.2 wildmeshing==0.4.1
 pip install -q "https://data.pyg.org/whl/torch-2.8.0%2Bcu128/torch_scatter-2.1.2%2Bpt28cu128-cp310-cp310-linux_x86_64.whl"
 python - <<'PY'
 import torch, torch_scatter, curobo, transforms3d, uipc, importlib.metadata as m
 assert torch.cuda.is_available(), "torch sees no GPU"; torch.ones(2).cuda().sum()
 print("OK:", ", ".join(f"{p} {m.version(p)}" for p in ("torch", "isaacsim", "isaaclab", "nvidia_curobo", "pyuipc", "tacex_uipc")))
 PY
+# Asset for configs with dense_gelpad: true; it needs Isaac Sim's own USD library on the path.
+if [ ! -f "$DATA/Robots/Franka/GelSight_Mini/Gripper/uipc_gelpads_dense_wrist.usd" ]; then
+  EXT=$(python -c "import glob, sysconfig; print(glob.glob(sysconfig.get_paths()['purelib'] + '/isaacsim/extscache/omni.usd.libs-*')[0])")
+  PYTHONPATH="$EXT" LD_LIBRARY_PATH="$EXT/bin:$EXT/pxr/.libs" python "$REPO/scripts/asset_tools/make_dense_gelpad.py"
+fi
 echo "Try one episode:  conda activate $ENV_NAME && cd $REPO && bash collect_data.sh insert_hole demo 0 0 0 1"

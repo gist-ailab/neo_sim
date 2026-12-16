@@ -18,12 +18,13 @@ This is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/ne
 
 - **Forces are in newtons**, `-grad / dt²`. The original returned `-grad`, smaller by 14,400 at 120 Hz, because UIPC's contact energy carries a factor `dt²`. Data and policies made with the original scale need converting.
 - **`setup.sh` installs everything**, including what the upstream repository lacks: NeoSim's TacEx from the open pull request [neoteai/N0-Foundation#3](https://github.com/neoteai/N0-Foundation/pull/3), the assets from [NeoteAIEmbodied/NeoSim-Assets](https://huggingface.co/datasets/NeoteAIEmbodied/NeoSim-Assets), and the sensor calibration `.npy` files missing from those assets, from [UniVTAC](https://github.com/univtac/UniVTAC). All are pinned and none is stored here.
-- **Camera images are fixed on Blackwell GPUs** (RTX 50, RTX PRO). Isaac Sim 4.5's DLSS Ray Reconstruction turns them into streaks there, so `envs/_base_task.py` switches it off on those GPUs only.
+- **Camera images are fixed on Blackwell GPUs** (RTX 50, RTX PRO). Isaac Sim 4.5's DLSS Ray Reconstruction turns them into streaks there, so `envs/_base_task.py` switches it off on those GPUs only. Images there are therefore not rendered exactly like the published data.
+- **Data is saved when video is off.** Upstream tied HDF5 saving to `video_frequency`, so configs with `video_frequency: 0`, such as `collect_force`, saved nothing and failed.
 - Repeated vertex ids are summed, and the sensor frame comes from `get_camera_pose_world` when TacEx has it. Neither changes the result with NeoSim's own TacEx.
 
-Checked on 2026-12-16 with an RTX PRO 6000 Blackwell, Ubuntu 22.04 and CUDA 12.8: seed 0 succeeded on `insert_hole`, `insert_USB`, `grasp_chip`, `dual_cup_place_stack` and `lift_can` (`demo_force`), one episode each. The other tasks and the policy evaluation clients were not run.
+Checked on 2026-12-16 with an RTX PRO 6000 Blackwell, Ubuntu 22.04 and CUDA 12.8: seed 0 succeeded on `insert_hole`, `insert_HDMI`, `insert_USB`, `grasp_chip`, `dual_cup_place_stack` and `lift_can` (`demo_force`, and `collect_force` with the dense gel), one episode each, all with the GelSight Mini sensor. Not run: the other tasks, the GF225 and XenseWS sensors, and the policy evaluation clients. `setup.sh` was run on a fresh checkout but into an environment that already had Isaac Sim, Isaac Lab and cuRobo, installed earlier with the same commands.
 
-**Default friction lets held objects slip.** Tasks set UIPC's `eps_velocity` to 0.1 m/s, below which friction is weakened. A 1.52 N can gripped with 60-100 N per pad slid out at about 4 cm/s. With `eps_velocity` 0.01 it stayed held, and the summed pad force approached its weight as the solver tolerance `newton.velocity_tol` was tightened (default 0.05 m/s):
+**Default friction lets held objects slip.** Tasks set UIPC's `eps_velocity` to 0.1 m/s, below which friction is weakened. A 1.52 N can gripped with 60-100 N per pad slid out at about 4 cm/s. With `eps_velocity` 0.01 the slip fell to about 2 mm/s, and the summed vertical pad force approached the can's weight as the solver tolerance `newton.velocity_tol` was tightened (default 0.05 m/s):
 
 | `velocity_tol` (m/s) | Vertical force / weight |
 |---|---|

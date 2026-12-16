@@ -32,6 +32,7 @@ Modifications in this copy (gist-ailab, 2026):
   - repeated vertex ids are summed, and TacEx's live sensor pose is used when
     available (neither changes the result with NeoSim's own TacEx)
   - DLSS Ray Reconstruction is switched off on Blackwell GPUs
+  - HDF5 saving follows save_frequency instead of video_frequency
   - setup.sh fetches TacEx, the assets and the missing calibration files
   - scripts/vcpkg-ports/tinygltf is vcpkg's port (MIT License, Copyright (c)
     Microsoft Corporation) with a corrected archive hash
