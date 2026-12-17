@@ -85,7 +85,7 @@ if ! python -c "import uipc, tacex_uipc, sys; sys.exit(not tacex_uipc.__file__.s
 fi
 
 say "[7/7] remaining packages and check"
-pip install -q numpy==1.26.4 warp-lang==1.12.1 transformers==5.5.4 trimesh==4.11.5 opencv-python==4.11.0.86 scipy==1.15.3 transforms3d==0.4.2 wildmeshing==0.4.1
+pip install -q numpy==1.26.4 warp-lang==1.12.1 transformers==5.5.4 trimesh==4.11.5 opencv-python==4.11.0.86 scipy==1.15.3 transforms3d==0.4.2 wildmeshing==0.4.1 msgpack==1.1.2 websockets==16.0
 pip install -q "https://data.pyg.org/whl/torch-2.8.0%2Bcu128/torch_scatter-2.1.2%2Bpt28cu128-cp310-cp310-linux_x86_64.whl"
 python - <<'PY'
 import torch, torch_scatter, curobo, transforms3d, uipc, importlib.metadata as m

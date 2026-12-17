@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Single-arm JOINT pi05 eval client — single-arm variant of eval_pi05_dual_joint_cl.py:
-  - obs = openpi format (2 cameras top/wrist_l + observation.state[8-dim joint] + prompt), no wrist_r, no tactile
+  - obs = openpi format (2 cameras top/wrist_l + observation.state[8-dim joint] + prompt), no wrist_r, no tactile unless --force_field
   - server = openpi serve_pi05_single (dataset keys -> repack -> FlexivInputs -> pi05 -> 8-dim Out)
   - action = 8-dim joint (d[:7]=7 joints / d[7]=gripper), direct set_arm (no IK); delta mask (7,-1) handled server-side
   - no compute_kv_cache (pi05 is not streaming)
@@ -9,7 +9,7 @@ Everything else (eval_policy/main/reset/seeds/success) matches the dual client v
 import sys, os, time, json, yaml, argparse, traceback
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root (envs/, task_config/)
-from _common import log_line as _log_line, get_config, eval_policy_lite as _eval_policy_lite
+from _common import log_line as _log_line, get_config, eval_policy_lite as _eval_policy_lite, use_force_field, force_field_obs
 from isaaclab.app import AppLauncher
 
 parser = argparse.ArgumentParser(description="Single-arm JOINT pi05 eval")
@@ -22,6 +22,7 @@ parser.add_argument("--exec_horizon", type=int, default=25)   # execute first N 
 parser.add_argument("--start_seed", type=int, default=-1)
 parser.add_argument("--max_seed", type=int, default=-1)
 parser.add_argument("--total_num", type=int, default=20)
+parser.add_argument("--force_field", action="store_true")  # also send each gel's force field (see README: Force-field input)
 parser.add_argument("--print_only", action="store_true")
 AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()
@@ -116,6 +117,8 @@ def pi05_eval(task, observation):
            'observation.images.wrist_l': to_u8(cam["wrist"]["rgb"]),
            'observation.state':          state,
            'prompt':                     args_cli.prompt}
+    if args_cli.force_field:
+        obs.update(force_field_obs(observation))
     ret = client.infer(obs)
     action = np.asarray(ret['actions'])          # (H, 8)
     if action.ndim == 1: action = action[None]
@@ -167,6 +170,8 @@ def main():
     env_cfg.save_dir = Path('eval_result') / 'pi05_single' / task_file_name / task_config_file.stem / (os.environ.get('EVAL_TAG','run')+'_'+curr_time)
     env_cfg.decimation = task_config.get("decimation", env_cfg.decimation)
     env_cfg.obs_data_type = task_config.get("observations", {})
+    if args_cli.force_field:
+        use_force_field(env_cfg, task_config)
     env_cfg.save_frequency = task_config.get("save_frequency", env_cfg.save_frequency)
     env_cfg.video_frequency = task_config.get("video_frequency", env_cfg.video_frequency)
     env_cfg.scene.num_envs = 1
@@ -174,7 +179,7 @@ def main():
     if os.environ.get('EVAL_STEP_LIM'): env_cfg.step_lim = int(os.environ['EVAL_STEP_LIM'])
     task = task_module.Task(env_cfg, mode='eval')
     log_path = task.save_root / "log.log"
-    log(f"PI05-SINGLE Task: {task_file_name} | cfg: {task_config_file.stem} | server {args_cli.server_host}:{args_cli.server_port} | prompt='{args_cli.prompt}'")
+    log(f"PI05-SINGLE Task: {task_file_name} | cfg: {task_config_file.stem} | server {args_cli.server_host}:{args_cli.server_port} | prompt='{args_cli.prompt}' | force_field={args_cli.force_field}")
     start_seed = 100 if args_cli.start_seed == -1 else args_cli.start_seed
     results = eval_policy(task, start_seed, args_cli.max_seed, args_cli.total_num, instructions, 'seen')
     log(f"Final: {results['succ_num']}/{results['test_num']} success.")

@@ -12,6 +12,8 @@ import yaml
 import traceback
 from pathlib import Path
 
+import numpy as np
+
 
 def get_config(file, default_root, type):
     if type == 'yaml':
@@ -31,6 +33,28 @@ def log_line(msg, log_path, print_only=False):
         with open(log_path, 'a') as f:
             f.write(msg + '\n')
     print(msg, flush=True)
+
+
+def use_force_field(env_cfg, task_config):
+    """Make the simulator produce each gel's force field, with the sensor settings the collection used."""
+    env_cfg.tactile_sensor_type = task_config.get('sensor_type', 'gsmini')
+    env_cfg.dense_gelpad = task_config.get('dense_gelpad', False)
+    env_cfg.force_field_grid = tuple(task_config.get('force_field_grid', (64, 48)))  # (W, H)
+    tactile = list(env_cfg.obs_data_type.get('tactile', []))
+    if 'force_field' not in tactile:
+        tactile.append('force_field')
+    env_cfg.obs_data_type = {**env_cfg.obs_data_type, 'tactile': tactile}
+
+
+def force_field_obs(observation):
+    """Each gel's current force field as a policy input: float32 (H, W, 3), newtons, sensor frame (z = normal)."""
+    out = {}
+    for name, gel in observation['tactile'].items():
+        field = gel['force_field'].detach().cpu().numpy().astype(np.float32)
+        if not np.isfinite(field).all():
+            raise ValueError(f'{name}: the force field has non-finite values')
+        out[f'observation.force_field.{name}'] = field
+    return out
 
 
 def eval_policy_full(task, expert_check, start_seed, max_seed, test_total_num,

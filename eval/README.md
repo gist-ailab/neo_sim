@@ -111,6 +111,24 @@ continuing would degrade the policy to open-loop and quietly poison the score.
 
 **Reset** (episode start): `{'reset': True, 'prompt': ...}`.
 
+## Force-field input (`eval_pi05_*_joint_cl.py --force_field`)
+
+With this flag the request also carries each gel's current force field:
+
+```python
+'observation.force_field.left_tactile':  float32 (48, 64, 3)   # newtons, sensor frame; xy = shear, z = normal
+'observation.force_field.right_tactile': float32 (48, 64, 3)   # dual-arm adds left_tactile_b and right_tactile_b
+```
+
+- The client takes `sensor_type`, `dense_gelpad` and `force_field_grid` from the task config. Use the config the
+  training data was collected with; a different gel mesh gives different fields.
+- Values are not normalised. The server must apply the training set's scaling.
+- The policy must be trained with this input. Collect data with `demo_force` or `collect_force`. Data made with
+  the original NeoSim stores `-grad`; multiply it by 14,400 (1/dt² at 120 Hz) to get newtons.
+- Forces depend strongly on the commanded finger position, because the clients set joint positions directly. On
+  `lift_can`, closing each finger 0.5 mm further than recorded raised the peak force from about 7 to 12 N per grid point.
+- Set `UNIVTAC_STEPS_PER_ACTION=2` when the data was saved with `save_frequency: 2`, as for the other inputs.
+
 ## Defaults (generic protocol — override only for experiments)
 
 | Knob | Default | Meaning |

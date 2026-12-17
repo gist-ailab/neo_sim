@@ -33,11 +33,13 @@ Modifications in this copy (gist-ailab, 2026):
     available (neither changes the result with NeoSim's own TacEx)
   - DLSS Ray Reconstruction is switched off on Blackwell GPUs
   - HDF5 saving follows save_frequency instead of video_frequency
+  - the pi0.5 evaluation clients can send force fields (--force_field)
   - setup.sh fetches TacEx, the assets and the missing calibration files
   - scripts/vcpkg-ports/tinygltf is vcpkg's port (MIT License, Copyright (c)
     Microsoft Corporation) with a corrected archive hash
 
-Vendored third-party software:
+Third-party software. Upstream vendors the following; this copy does not store it,
+and setup.sh downloads it:
 
   third_party/TacEx
     TacEx — Tactile Extension for Isaac Sim/Isaac Lab (modified copy)

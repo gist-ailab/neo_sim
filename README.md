@@ -1,6 +1,5 @@
 <h1 align="center">NeoSim</h1>
 
-> **NeoSim** — the simulation suite of **NeoBenchmark** (N₀-Foundation): a reproducible arena for tactile-aware manipulation evaluation at scale.<br>
 <p align="center">
   <a href="https://research.neoteai.com/assets/n0-foundation-paper.pdf"><img src="https://img.shields.io/static/v1?label=Paper&message=Technical%20Report&color=red"></a>
   <a href="http://research.neoteai.com/n0-foundation"><img src="https://img.shields.io/badge/Project-Website-blue"></a>
@@ -8,37 +7,13 @@
   <a href="https://modelscope.cn/datasets/NeoteAI/OpenNeoData"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%96%20Dataset&message=ModelScope&color=purple"></a>
 </p>
 
-**NeoSim** is the simulation counterpart of the real-world **NeoReal** suite in NeoBenchmark. It provides controlled, reproducible, large-scale evaluation of contact-rich manipulation — force regulation, delicate grasping, tight-clearance insertion, bimanual coordination, handover, and nesting — with high-fidelity tactile feedback from simulated GelSight-class sensors. NeoSim performs high-precision tactile data collection in simulation and renders **per-contact force fields in the same (x, y, z) surface-force format as the unified tactile representation (UniTF)** used for real tactile data, so force-based policies evaluate in simulation with the same representation they consume in the real world. It also provides the marker-less **particle gel image** representation (`gel_particle`).
+NeoSim simulates contact-rich manipulation with tactile sensors, for collecting scripted demonstrations and evaluating policies. It is the simulation suite of NeoBenchmark (N₀-Foundation), built on [UniVTAC](https://arxiv.org/abs/2602.10093), NVIDIA Isaac Lab and TacEx.
 
-NeoSim is **built on top of [UniVTAC](https://arxiv.org/abs/2602.10093)** (which itself builds on **NVIDIA Isaac Lab** and **TacEx**, a UIPC-based tactile simulation); expert demonstration collection and policy-server evaluation share one framework.
-
-## Changes in this copy
-
-This is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/neoteai/N0-Foundation) at commit `dc47576`, changed so that it installs and runs, with contact forces in newtons.
-
-- **Forces are in newtons**, `-grad / dt²`. The original returned `-grad`, smaller by 14,400 at 120 Hz, because UIPC's contact energy carries a factor `dt²`. Data and policies made with the original scale need converting.
-- **`setup.sh` installs everything**, including what the upstream repository lacks: NeoSim's TacEx from the open pull request [neoteai/N0-Foundation#3](https://github.com/neoteai/N0-Foundation/pull/3), the assets from [NeoteAIEmbodied/NeoSim-Assets](https://huggingface.co/datasets/NeoteAIEmbodied/NeoSim-Assets), and the sensor calibration `.npy` files missing from those assets, from [UniVTAC](https://github.com/univtac/UniVTAC). All are pinned and none is stored here.
-- **Camera images are fixed on Blackwell GPUs** (RTX 50, RTX PRO). Isaac Sim 4.5's DLSS Ray Reconstruction turns them into streaks there, so `envs/_base_task.py` switches it off on those GPUs only. Images there are therefore not rendered exactly like the published data.
-- **Data is saved when video is off.** Upstream tied HDF5 saving to `video_frequency`, so configs with `video_frequency: 0`, such as `collect_force`, saved nothing and failed.
-- Repeated vertex ids are summed, and the sensor frame comes from `get_camera_pose_world` when TacEx has it. Neither changes the result with NeoSim's own TacEx.
-
-Checked on 2026-12-16 with an RTX PRO 6000 Blackwell, Ubuntu 22.04 and CUDA 12.8: seed 0 succeeded on `insert_hole`, `insert_HDMI`, `insert_USB`, `grasp_chip`, `dual_cup_place_stack` and `lift_can` (`demo_force`, and `collect_force` with the dense gel), one episode each, all with the GelSight Mini sensor. Not run: the other tasks, the GF225 and XenseWS sensors, and the policy evaluation clients. `setup.sh` was run on a fresh checkout but into an environment that already had Isaac Sim, Isaac Lab and cuRobo, installed earlier with the same commands.
-
-**Default friction lets held objects slip.** Tasks set UIPC's `eps_velocity` to 0.1 m/s, below which friction is weakened. A 1.52 N can gripped with 60-100 N per pad slid out at about 4 cm/s. With `eps_velocity` 0.01 the slip fell to about 2 mm/s, and the summed vertical pad force approached the can's weight as the solver tolerance `newton.velocity_tol` was tightened (default 0.05 m/s):
-
-| `velocity_tol` (m/s) | Vertical force / weight |
-|---|---|
-| 0.001 | 86.3% |
-| 0.0001 | 99.4% |
-| 0.00002 | 99.97% |
-
-The defaults are unchanged here, to stay comparable with published results. Small forces read at the defaults are therefore noisy.
-
-## Attribution
-
-This repository is a **derivative work of [UniVTAC](https://github.com/byml-c/UniVTAC)** by Chen et al. (arXiv:2602.10093; original datasets: [HuggingFace](https://huggingface.co/datasets/byml/UniVTAC) / [ModelScope](https://modelscope.cn/datasets/byml2024/UniVTAC)), used and modified under the MIT License. Major modifications in NeoSim include: a new visuo-tactile representation (`gel_particle`) and force-field tooling; twelve additional tasks (four single-arm — `insert_USB`, `grasp_chip`, `pour_ball`, `phone_socket_replug` — and eight dual-arm) together with their procedurally generated assets (`scripts/asset_tools/`); revised and audited evaluation success criteria; additional task/eval configurations; and policy-server evaluation clients for multiple baselines. See [NOTICE](./NOTICE) for details, and please cite the UniVTAC paper (below) when using the underlying benchmark.
+This copy is the `neosim/` directory of [neoteai/N0-Foundation](https://github.com/neoteai/N0-Foundation) at commit `dc47576`, with the [changes](#changes-from-upstream) needed to install and run it and to read contact forces in newtons.
 
 ## Installation
+
+Needs Ubuntu 22.04, an NVIDIA RTX GPU, conda, a CUDA 12.x toolkit and about 35 GB of disk.
 
 ```bash
 git clone https://github.com/gist-ailab/neo_sim.git && cd neo_sim
@@ -47,37 +22,48 @@ conda activate UniVTAC
 bash collect_data.sh insert_hole demo 0 0 0 1  # one episode, to check the install
 ```
 
-See the [Installation Guide](./docs/Installation.md) for detailed setup instructions, including installing the environment, installing TacEx from the modified local source and setting up cuRobo for motion planning.
+`setup.sh` also downloads TacEx and the assets, which are not stored in this repository. For a manual install, see the [Installation Guide](./docs/Installation.md).
 
-### Assets
+## Usage
 
-Binary assets are distributed separately from the code and are not tracked in this repository. Download them from HuggingFace and unpack them in place, so the task environments resolve paths such as `assets/objects/USB.usd`. Two trees are involved:
+**Collect demonstrations** with a task from `envs/` and a config from `task_config/`:
 
-```
-neosim/assets/                      scene, object, embodiment and texture assets
-├── embodiments/
-├── objects/
-├── scene/
-└── textures/
-
-neosim/third_party/TacEx/source/tacex_assets/tacex_assets/data/
-├── Policies/                       robot, sensor and prop assets used by TacEx
-├── Props/
-├── Robots/
-└── Sensors/
+```bash
+python scripts/collect_data.py insert_USB demo            # camera and tactile images, with video
+python scripts/collect_data.py insert_USB collect_force   # per-vertex contact forces
 ```
 
-Only the meshes, textures, USD stages, calibration packs and policy checkpoints are external. The Python, URDF and JSON files living in the same directories are code and ship with the repository.
+Episodes are saved as HDF5 files under the config's `save_dir`. See [Data Collection](./docs/Collection.md), [Tactile Representations](./docs/TactileRepresentations.md) and [Videos and GUI](./docs/Visualization.md).
 
+**Evaluate a policy** that runs on its own server, through the clients in `eval/`:
 
-## Task Gallery
+```bash
+UNIVTAC_HEADLESS=1 UNIVTAC_STEPS_PER_ACTION=2 python eval/eval_pi05_single_joint_cl.py lift_can collect_force \
+    --server_port 8000 --prompt "<training prompt>" --force_field
+```
 
-### NeoSim benchmark tasks (12)
+With `--force_field`, the pi0.5 clients also send each gel's force field (48 × 64 × 3, newtons). See [eval/README.md](./eval/README.md) for the protocol and the other clients. Small policies such as ACT can run inside the simulator process instead; see [Deploy Your Policy](./docs/Deploy.md).
+
+## Changes from upstream
+
+- **Forces are in newtons**, `-grad / dt²`. The original returns `-grad`, so multiply data made with it by 14,400 (120 Hz).
+- **`setup.sh` is complete.** It fetches TacEx ([N0-Foundation#3](https://github.com/neoteai/N0-Foundation/pull/3)), the [assets](https://huggingface.co/datasets/NeoteAIEmbodied/NeoSim-Assets) and the missing calibration files, all at pinned versions.
+- **Camera images are correct on Blackwell GPUs** (RTX 50, RTX PRO), where DLSS Ray Reconstruction is switched off.
+- **Data is saved when `video_frequency` is 0.** Upstream saved nothing.
+- **The pi0.5 evaluation clients accept `--force_field`.**
+
+## Known limits
+
+- **Held objects slip** with the default friction settings (a 1.5 N can at about 4 cm/s), which are kept to stay comparable with published results. Small forces are noisy for the same reason.
+- No trained policy has been evaluated with this copy yet, and only 6 of the 20 tasks have been run.
+
+[Verification](./docs/Verification.md) has the measurements and the list of what was run.
+
+## Tasks
 
 ![NeoSim benchmark tasks](./docs/figures/neosim_tasks.png)
-*The 12 NeoSim benchmark tasks. For each task, the left panel shows the simulated RGB scene and the right panels visualize the particle gel images rendered from the tactile sensors.*
 
-The NeoSim suite of NeoBenchmark contains **12 contact-rich tasks: 4 single-arm and 8 dual-arm**, spanning rigid objects, thin-walled containers, fragile parts, deformable contact, and tight-clearance assembly.
+The 12 NeoSim benchmark tasks:
 
 | Benchmark task | Module | Description |
 |---|---|---|
@@ -94,125 +80,14 @@ The NeoSim suite of NeoBenchmark contains **12 contact-rich tasks: 4 single-arm 
 | **Stack Bowls** | `dual_bowl_place_stack` | Bring two separated bowls together into a centered nested stack |
 | **Unstack Cup** | `dual_cup_unstack` | Grasp the top cup of a nested pair, lift it out, set it aside |
 
-### Additional tasks (inherited from UniVTAC)
+Eight more come from UniVTAC: `lift_bottle`, `lift_can`, `insert_HDMI`, `insert_hole`, `insert_tube`, `pull_out_key`, `put_bottle_in_shelf` and `grasp_classify`. [Tasks](./docs/Tasks.md) gives each task's steps and success criteria. To add your own, see [Task Creation](./docs/TaskCreation.md) and the [Asset Pipeline](./docs/AssetPipeline.md).
 
-| Task | Module | Description |
-|---|---|---|
-| **Lift Bottle** | `lift_bottle` | Grasp and lift a bottle off a surface near a wall |
-| **Lift Can** | `lift_can` | Rotate a lying can so it stands upright |
-| **Insert HDMI** | `insert_HDMI` | Insert an HDMI connector into a port |
-| **Insert Hole** | `insert_hole` | Precision peg-in-hole insertion (tilted axis) |
-| **Insert Tube** | `insert_tube` | Insert a tube into a tilted fixture |
-| **Pull Out Key** | `pull_out_key` | Untwist and extract a key from a lock |
-| **Put Bottle in Shelf** | `put_bottle_in_shelf` | Reorient a bottle upright and place it on a shelf |
-| **Grasp & Classify** | `grasp_classify` | Grasp an object and classify it by tactile texture |
+## Attribution
 
-(`envs/collect.py` is a contact-rich data-collection environment for tactile pretraining — not a benchmark task.)
+This repository is a **derivative work of [UniVTAC](https://github.com/byml-c/UniVTAC)** by Chen et al. (arXiv:2602.10093; original datasets: [HuggingFace](https://huggingface.co/datasets/byml/UniVTAC) / [ModelScope](https://modelscope.cn/datasets/byml2024/UniVTAC)), used and modified under the MIT License. Major modifications in NeoSim include: a new visuo-tactile representation (`gel_particle`) and force-field tooling; twelve additional tasks (four single-arm — `insert_USB`, `grasp_chip`, `pour_ball`, `phone_socket_replug` — and eight dual-arm) together with their procedurally generated assets (`scripts/asset_tools/`); revised and audited evaluation success criteria; additional task/eval configurations; and policy-server evaluation clients for multiple baselines. See [NOTICE](./NOTICE) for details, and please cite the UniVTAC paper (below) when using the underlying benchmark.
 
-Per-task action flows and the **exact success criteria** (with code references) are documented in [Tasks](./docs/Tasks.md); each `envs/<task>.py` links to its section. To build more tasks, refer to the [Task Creation Guide](./docs/TaskCreation.md) — including dual-arm tasks, rigid in-hand "weld" carrying, rim grasps for wide objects, and peg insertion. For the asset side (mesh → simulation-ready USD with baked tets), see the [Asset Pipeline](./docs/AssetPipeline.md).
+## Citation
 
-## Tactile Representations
-
-NeoSim produces three tactile output families per gel pad — **GelSight images** (`rgb`/`rgb_marker`/`depth`/`marker`), **force values** (lossless per-vertex forces with offline `force_field` reconstruction — the same (x, y, z) surface-force format as the unified tactile representation, UniTF), and the marker-less **particle gel image** (`gel_particle`) shown in the N₀-Foundation report's NeoSim figures. All are selected per-collection in the task config; see [Tactile Representations](./docs/TactileRepresentations.md).
-
-## Data Collection
-
-See the [Data Collection Guide](./docs/Collection.md) for instructions on how to run the automated data collection pipeline, configure task-specific parameters, and understand the output data structure.
-
-The original UniVTAC dataset (100 episodes per upstream task) can be downloaded from [HuggingFace](https://huggingface.co/datasets/byml/UniVTAC), [ModelScope](https://modelscope.cn/datasets/byml2024/UniVTAC) or via `data/download.sh`. <!-- TODO(release): add NeoSim dataset link when published -->
-
-## Visualizing Tasks & Saving Videos
-
-Every task runs through the same entry point, `scripts/collect_data.py`, driven by a YAML config in `task_config/`. The config controls whether a video is recorded and whether an interactive Isaac Sim window opens.
-
-```bash
-python scripts/collect_data.py <task_name> <task_config> [--gpu <id>]
-# e.g.
-python scripts/collect_data.py insert_USB demo
-```
-
-- `<task_name>` — a module under `envs/` (e.g. `insert_USB`, `lift_can`, `dual_screw_sleeve`).
-- `<task_config>` — a YAML under `task_config/` (extension optional, so `demo` resolves to `task_config/demo.yml`).
-
-### Saving a task's video
-
-Run the task with a config whose `video_frequency > 0`. The MP4 is written to:
-
-```
-data/<task_name>/<task_config>/video/<seed>_<result>.mp4
-```
-
-where `<result>` is `success`, `fail`, or `error` — so the clip is saved **no matter the outcome**. Each frame tiles the head + wrist camera views alongside the tactile-pad images.
-
-Config keys that control recording (see `task_config/demo.yml` for a full example):
-
-| Key | Meaning |
-|---|---|
-| `video_frequency` | `>0` enables MP4 recording (writes one frame every N steps); `0` disables it |
-| `render_frequency` | `0` = headless (no window, pure recording); `1` = also open a live Isaac Sim window |
-| `save_frequency` | cadence for saving HDF5 observations |
-| `episode_num` | number of **successful** episodes to collect before stopping |
-| `start_seed` / `max_seed` | first seed / seed cap (CLI `--start_seed` / `--max_seed` override the YAML) |
-| `observations` | which `camera` / `tactile` / `embodiment` / `actor` signals to log |
-
-To record a single **try shot** — run one seed exactly once at the highest frequency (a frame every step) and save the video whether it succeeds or fails — use the ready-made `task_config/record_one.yml` (`episode_num: 1`, `start_seed: 0`, `max_seed: 0`, `video_frequency: 1`):
-
-```bash
-python scripts/collect_data.py <task_name> record_one
-# -> data/<task_name>/record_one/video/0_<result>.mp4
-```
-
-### Poster / figure view (third-person + tactile only)
-
-By default each video frame tiles the head **and wrist** camera views next to the tactile pads. For figures or posters you often want only the third-person (head) view plus the tactile views, with the wrist cameras removed. Set `UNIVTAC_POSTER_VIEW=1` to drop the wrist panels:
-
-```bash
-UNIVTAC_POSTER_VIEW=1 python scripts/collect_data.py <task_name> record_one
-```
-
-The frame then contains **head + tactile** only and is sized to fit: single-arm tasks → `640x320` (head + 2 tactiles), dual-arm tasks → `800x320` (head + 4 tactiles). Everything else (which seeds run, where the MP4 is written) is unchanged.
-
-### Visualizing in the Isaac Sim GUI
-
-All three options below open the live Isaac Sim window and therefore require a display (`DISPLAY` set):
-
-1. **Watch while collecting** — set `render_frequency: 1` in the config (see `task_config/gui.yml`). This opens an Isaac Sim window with live rendering as the scripted demo runs, and still records the video:
-   ```bash
-   python scripts/collect_data.py insert_USB gui
-   ```
-2. **Inspect a task scene** (robot + objects, no scripted motion) — handy while building or placing a new task:
-   ```bash
-   python scripts/view_task.py <task_name> [--seed <id>]   # e.g. python scripts/view_task.py insert_USB
-   ```
-3. **Inspect a single asset** (`.usd`) on a ground plane:
-   ```bash
-   python scripts/view_usd.py assets/objects/USB.usd
-   ```
-
-> **Multi-GPU / headless note:** Isaac Sim's renderer must run on an RTX NVIDIA GPU. On machines whose X display defaults to a non-NVIDIA GPU (e.g. an Intel iGPU), force the NVIDIA Vulkan driver before launching — this is also required for headless camera/video recording:
-> ```bash
-> VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json \
->   __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia DISPLAY=:1 \
->   python scripts/collect_data.py insert_USB gui
-> ```
-
-## Train & Eval Policies
-
-NeoSim supports two evaluation paths that coexist without interfering:
-
-**(a) Local policies** (inherited from UniVTAC) — self-contained baselines under `policy/` (ACT with/without tactile, Ablation variants, ViTAL), each with its own data processing, training, and deployment scripts, driven by the original entry points:
-
-```bash
-bash eval_policy.sh ${task_name} ${task_config} ${policy_config} ${gpu_id}
-bash parallel_eval.sh ${task_name} ${task_config} ${policy_config} ${gpu_id} [num_processes] [total_num]
-```
-
-**(b) Policy-server evaluation** (NeoSim's primary path) — the clients under `eval/` connect to a remote policy server over a WebSocket protocol (vendored client library in `eval/remote_infer_lib/`): the simulator streams observations (cameras + tactile) and receives action chunks. TWAM-style policies and the Pi0.5 / XR0 / giga baselines are all evaluated this way (`eval/eval_twam_ee_cl.py`, `eval/eval_*_cl.py`; driver `eval/run_eval.sh`).
-
-Results from both paths land under `eval_result/<policy>/<task>/...` with per-seed `metadata.json`. To deploy your own policy, refer to [Deploy Your Policy](./docs/Deploy.md).
-
-
-## 👍 Citations
 If you use NeoSim, please cite the N₀-Foundation technical report:
 
 ```bibtex
@@ -236,5 +111,6 @@ NeoSim builds on the UniVTAC simulator — please also cite:
 }
 ```
 
-## 🏷️ License
-NeoSim is distributed under the [MIT License](./LICENSE), as is the UniVTAC work it derives from. Vendored third-party code under `third_party/` retains its own license (TacEx: MIT). See [NOTICE](./NOTICE).
+## License
+
+[MIT](./LICENSE), as is the UniVTAC work it derives from. TacEx and the assets, which `setup.sh` downloads, keep their own terms; see [NOTICE](./NOTICE).
